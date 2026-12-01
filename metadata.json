@@ -1,0 +1,6 @@
+{
+  "name": "HesapDefteri",
+  "description": "Çoklu dövizli (TL, USD, EUR) satış-alış, cari hesap ekstresi, PDF dışa aktarım, çapraz tahsilat makbuzu, sipariş fişi ve fiyat teklifi takip platformu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

@@ -1,0 +1,339 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCurrency(val) {
+      return val is string && val in ['TRY', 'USD', 'EUR'];
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalMapList(data, field, maxItems) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxItems &&
+        (data[field].size() == 0 || data[field][0] is map)
+      );
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['uid', 'companyName', 'ratesUsd', 'ratesEur', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'companyName', 'companySubtitle',
+          'companyPhone', 'companyAddress', 'logoDataUrl',
+          'ratesUsd', 'ratesEur', 'ratesUpdatedAt', 'ratesDate', 'ratesSource',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == userId &&
+        data.uid is string && data.uid.size() <= 128 &&
+        isOptionalString(data, 'email', 200) &&
+        isOptionalString(data, 'displayName', 120) &&
+        data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160 &&
+        isOptionalString(data, 'companySubtitle', 200) &&
+        isOptionalString(data, 'companyPhone', 60) &&
+        isOptionalString(data, 'companyAddress', 300) &&
+        isOptionalString(data, 'logoDataUrl', 300000) &&
+        data.ratesUsd is number && data.ratesUsd > 0 &&
+        data.ratesEur is number && data.ratesEur > 0 &&
+        isOptionalString(data, 'ratesUpdatedAt', 20) &&
+        isOptionalString(data, 'ratesDate', 20) &&
+        isOptionalString(data, 'ratesSource', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'code', 'name', 'type', 'baseCurrency', 'openingBalance', 'createdDate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'code', 'name', 'type', 'baseCurrency', 'openingBalance',
+          'phone', 'email', 'address', 'note', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 40 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
+        data.type is string && data.type in ['musteri', 'tedarikci', 'karma'] &&
+        isCurrency(data.baseCurrency) &&
+        data.openingBalance is number &&
+        isOptionalString(data, 'phone', 60) &&
+        isOptionalString(data, 'email', 160) &&
+        isOptionalString(data, 'address', 300) &&
+        isOptionalString(data, 'note', 500) &&
+        data.createdDate is string && data.createdDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, userId) {
+      return data.keys().hasAll(['ownerId', 'name', 'unit', 'lastPrice', 'currency', 'lastUpdated', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'unit', 'lastPrice', 'currency', 'lastUpdated', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.unit is string && data.unit in ['Adet', 'Kg', 'Koli', 'Metre', 'Paket', 'Lt', 'Saat', 'Takım'] &&
+        data.lastPrice is number && data.lastPrice >= 0 &&
+        isCurrency(data.currency) &&
+        data.lastUpdated is string && data.lastUpdated.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'docNo', 'type', 'date', 'accountId', 'currency',
+          'totalAmount', 'exchangeRateToAccount', 'amountInAccountCurrency',
+          'description', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'docNo', 'type', 'date', 'accountId', 'currency',
+          'totalAmount', 'exchangeRateToAccount', 'amountInAccountCurrency',
+          'items', 'paymentLines', 'description', 'sourceOrderId',
+          'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.docNo is string && data.docNo.size() >= 1 && data.docNo.size() <= 60 &&
+        data.type is string && data.type in ['satis', 'alis', 'tahsilat', 'odeme'] &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 20 &&
+        isValidId(data.accountId) &&
+        isCurrency(data.currency) &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.exchangeRateToAccount is number && data.exchangeRateToAccount > 0 &&
+        data.amountInAccountCurrency is number && data.amountInAccountCurrency >= 0 &&
+        isOptionalMapList(data, 'items', 50) &&
+        isOptionalMapList(data, 'paymentLines', 20) &&
+        data.description is string && data.description.size() <= 500 &&
+        isOptionalString(data, 'sourceOrderId', 128) &&
+        data.createdDate is string && data.createdDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'docNo', 'direction', 'status', 'date', 'accountId',
+          'currency', 'items', 'totalAmount', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'docNo', 'direction', 'status', 'date', 'deliveryDate',
+          'accountId', 'currency', 'items', 'totalAmount', 'deliveryTerms',
+          'paymentTerms', 'notes', 'convertedTransactionId',
+          'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.docNo is string && data.docNo.size() >= 1 && data.docNo.size() <= 60 &&
+        data.direction is string && data.direction in ['alinan', 'verilen'] &&
+        data.status is string && data.status in ['bekliyor', 'hazirlaniyor', 'tamamlandi', 'iptal'] &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 20 &&
+        isOptionalString(data, 'deliveryDate', 20) &&
+        isValidId(data.accountId) &&
+        isCurrency(data.currency) &&
+        data.items is list && data.items.size() <= 50 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        isOptionalString(data, 'deliveryTerms', 300) &&
+        isOptionalString(data, 'paymentTerms', 300) &&
+        isOptionalString(data, 'notes', 500) &&
+        isOptionalString(data, 'convertedTransactionId', 128) &&
+        data.createdDate is string && data.createdDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'docNo', 'date', 'accountId', 'currency',
+          'items', 'totalAmount', 'status', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'docNo', 'date', 'validUntil', 'accountId', 'currency',
+          'items', 'totalAmount', 'deliveryTerms', 'paymentTerms', 'notes',
+          'status', 'convertedOrderId', 'createdDate', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId == userId &&
+        data.docNo is string && data.docNo.size() >= 1 && data.docNo.size() <= 60 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 20 &&
+        isOptionalString(data, 'validUntil', 20) &&
+        isValidId(data.accountId) &&
+        isCurrency(data.currency) &&
+        data.items is list && data.items.size() <= 50 && (data.items.size() == 0 || data.items[0] is map) &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        isOptionalString(data, 'deliveryTerms', 300) &&
+        isOptionalString(data, 'paymentTerms', 300) &&
+        isOptionalString(data, 'notes', 500) &&
+        data.status is string && data.status in ['taslak', 'gonderildi', 'onaylandi', 'reddedildi'] &&
+        isOptionalString(data, 'convertedOrderId', 128) &&
+        data.createdDate is string && data.createdDate.size() <= 20 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // User Workspace Root Document
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'email', 'displayName', 'companyName', 'companySubtitle',
+          'companyPhone', 'companyAddress', 'logoDataUrl',
+          'ratesUsd', 'ratesEur', 'ratesUpdatedAt', 'ratesDate', 'ratesSource',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      // Current Accounts (Cari Hesaplar)
+      match /accounts/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(accountId) &&
+          isOwner(userId) &&
+          isValidAccount(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(accountId) &&
+          isOwner(userId) &&
+          isValidAccount(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'type', 'baseCurrency', 'openingBalance',
+            'phone', 'email', 'address', 'note', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(accountId) && isOwner(userId);
+      }
+
+      // Product Catalog
+      match /products/{productId} {
+        allow get: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(productId) &&
+          isOwner(userId) &&
+          isValidProduct(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(productId) &&
+          isOwner(userId) &&
+          isValidProduct(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'unit', 'lastPrice', 'currency', 'lastUpdated', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(productId) && isOwner(userId);
+      }
+
+      // Ledger Transactions
+      match /transactions/{txId} {
+        allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(txId) &&
+          isOwner(userId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+        allow update: if isValidId(userId) && isValidId(txId) &&
+          isOwner(userId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'docNo', 'date', 'description', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+
+      // Order Slips
+      match /orders/{orderId} {
+        allow get: if isValidId(userId) && isValidId(orderId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(orderId) &&
+          isOwner(userId) &&
+          isValidOrder(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+        allow update: if isValidId(userId) && isValidId(orderId) &&
+          isOwner(userId) &&
+          isValidOrder(incoming(), userId) &&
+          existing().status in ['bekliyor', 'hazirlaniyor'] &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'convertedTransactionId', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(orderId) && isOwner(userId);
+      }
+
+      // Price Quotes
+      match /quotes/{quoteId} {
+        allow get: if isValidId(userId) && isValidId(quoteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(quoteId) &&
+          isOwner(userId) &&
+          isValidQuote(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+        allow update: if isValidId(userId) && isValidId(quoteId) &&
+          isOwner(userId) &&
+          isValidQuote(incoming(), userId) &&
+          existing().status in ['taslak', 'gonderildi'] &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'convertedOrderId', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(quoteId) && isOwner(userId);
+      }
+    }
+  }
+}

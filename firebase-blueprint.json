@@ -1,0 +1,163 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Authenticated user profile, company header settings, logo, and active currency exchange rates.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "companySubtitle": { "type": "string", "maxLength": 200 },
+        "companyPhone": { "type": "string", "maxLength": 60 },
+        "companyAddress": { "type": "string", "maxLength": 300 },
+        "logoDataUrl": { "type": "string", "maxLength": 300000 },
+        "ratesUsd": { "type": "number" },
+        "ratesEur": { "type": "number" },
+        "ratesUpdatedAt": { "type": "string", "maxLength": 20 },
+        "ratesDate": { "type": "string", "maxLength": 20 },
+        "ratesSource": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "ratesUsd", "ratesEur", "createdAt", "updatedAt"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Customer, supplier, or mixed current account (Cari Hesap).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "type": { "type": "string", "enum": ["musteri", "tedarikci", "karma"] },
+        "baseCurrency": { "type": "string", "enum": ["TRY", "USD", "EUR"] },
+        "openingBalance": { "type": "number" },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 300 },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "type", "baseCurrency", "openingBalance", "createdDate", "createdAt", "updatedAt"]
+    },
+    "CatalogProduct": {
+      "title": "CatalogProduct",
+      "description": "Remembered product/service item for type-ahead autocomplete.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "unit": { "type": "string", "enum": ["Adet", "Kg", "Koli", "Metre", "Paket", "Lt", "Saat", "Takım"] },
+        "lastPrice": { "type": "number" },
+        "currency": { "type": "string", "enum": ["TRY", "USD", "EUR"] },
+        "lastUpdated": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "unit", "lastPrice", "currency", "lastUpdated", "createdAt", "updatedAt"]
+    },
+    "LedgerTransaction": {
+      "title": "LedgerTransaction",
+      "description": "Sales, purchase, cross-collection receipt, or payment ledger movement.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "docNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "type": { "type": "string", "enum": ["satis", "alis", "tahsilat", "odeme"] },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "enum": ["TRY", "USD", "EUR"] },
+        "totalAmount": { "type": "number" },
+        "exchangeRateToAccount": { "type": "number" },
+        "amountInAccountCurrency": { "type": "number" },
+        "items": { "type": "array" },
+        "paymentLines": { "type": "array" },
+        "description": { "type": "string", "maxLength": 500 },
+        "sourceOrderId": { "type": "string", "maxLength": 128 },
+        "createdDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "docNo", "type", "date", "accountId", "currency", "totalAmount", "exchangeRateToAccount", "amountInAccountCurrency", "description", "createdDate", "createdAt", "updatedAt"]
+    },
+    "OrderDocument": {
+      "title": "OrderDocument",
+      "description": "Customer or supplier order slip with line items and editable delivery/payment terms.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "docNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "direction": { "type": "string", "enum": ["alinan", "verilen"] },
+        "status": { "type": "string", "enum": ["bekliyor", "hazirlaniyor", "tamamlandi", "iptal"] },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "deliveryDate": { "type": "string", "maxLength": 20 },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "enum": ["TRY", "USD", "EUR"] },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "deliveryTerms": { "type": "string", "maxLength": 300 },
+        "paymentTerms": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "convertedTransactionId": { "type": "string", "maxLength": 128 },
+        "createdDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "docNo", "direction", "status", "date", "accountId", "currency", "items", "totalAmount", "createdDate", "createdAt", "updatedAt"]
+    },
+    "QuoteDocument": {
+      "title": "QuoteDocument",
+      "description": "Customer price quote with line items and editable delivery/payment terms.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "docNo": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "validUntil": { "type": "string", "maxLength": 20 },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "currency": { "type": "string", "enum": ["TRY", "USD", "EUR"] },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "deliveryTerms": { "type": "string", "maxLength": 300 },
+        "paymentTerms": { "type": "string", "maxLength": 300 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["taslak", "gonderildi", "onaylandi", "reddedildi"] },
+        "convertedOrderId": { "type": "string", "maxLength": 128 },
+        "createdDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "docNo", "date", "accountId", "currency", "items", "totalAmount", "status", "createdDate", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "User workspace profile, company settings, logo, and exchange rates."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/Account" },
+      "description": "User-owned current accounts (Cari Hesaplar)."
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/CatalogProduct" },
+      "description": "User-owned product catalog for type-ahead filtering."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/LedgerTransaction" },
+      "description": "User-owned sales, purchases, receipts, and payment transactions."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderDocument" },
+      "description": "User-owned order slips (Sipariş Fişleri)."
+    },
+    "/users/{userId}/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/QuoteDocument" },
+      "description": "User-owned price quotes (Fiyat Teklifleri)."
+    }
+  }
+}
